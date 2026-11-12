@@ -36,6 +36,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,19 +70,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appurale3.data.models.RoutineUiModel
 import com.example.appurale3.data.models.TodayActivity
 import com.example.appurale3.presentation.home.HomeViewModel
+import com.example.appurale3.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+// El enum AppTheme (LIGHT, DARK, OCEAN) vive ahora en ui/theme/Theme.kt
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    currentTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit,
     onNavigateToAddRoutine: () -> Unit = {},
     onNavigateToExecuteRoutine: (String) -> Unit = {},
     onNavigateToDetailRoutine: (String) -> Unit = {},
-    onNavigateToCalendar: () -> Unit = {},
-    onNavigateToStatistics: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     vm: HomeViewModel = hiltViewModel()
 ) {
     LaunchedEffect(Unit) {
@@ -104,7 +108,6 @@ fun HomeScreen(
     val routines by vm.routines.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
 
-    var selectedBottomNav by remember { mutableStateOf(0) }
     var showProfileMenu by remember { mutableStateOf(false) }  // ← Estado del menú
 
     val currentDate = remember {
@@ -164,12 +167,42 @@ fun HomeScreen(
                                 enabled = false  // No clickeable
                             )
 
-                            // Separador
-                            DropdownMenuItem(
-                                text = { Text("──────────────────") },
-                                onClick = { },
-                                enabled = false
+                            // Sección para elegir un tema de colores
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            Text(
+                                text = "Tema de la aplicación",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
+
+                            DropdownMenuItem(
+                                text = { Text("Tema Claro ${if (currentTheme == AppTheme.LIGHT) "✓" else ""}") },
+                                onClick = {
+                                    onThemeChange(AppTheme.LIGHT)
+                                    showProfileMenu = false
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Tema Oscuro ${if (currentTheme == AppTheme.DARK) "✓" else ""}") },
+                                onClick = {
+                                    onThemeChange(AppTheme.DARK)
+                                    showProfileMenu = false
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Tema Océano ${if (currentTheme == AppTheme.OCEAN) "✓" else ""}") },
+                                onClick = {
+                                    onThemeChange(AppTheme.OCEAN)
+                                    showProfileMenu = false
+                                }
+                            )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                             // Cerrar sesión
                             DropdownMenuItem(
@@ -194,40 +227,7 @@ fun HomeScreen(
                 )
             )
         },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-            ) {
-                val navItems = listOf(
-                    "Inicio" to Icons.Default.Home,
-                    "Calendario" to Icons.Default.CalendarToday,
-                    "Estadísticas" to Icons.Default.ShowChart,
-                    "Configuración" to Icons.Default.Settings
-                )
-
-                navItems.forEachIndexed { index, (label, icon) ->
-                    NavigationBarItem(
-                        selected = selectedBottomNav == index,
-                        onClick = {
-                            selectedBottomNav = index
-                            when (index) {
-                                0 -> { /* Ya estamos en inicio */ }
-                                1 -> onNavigateToCalendar()
-                                2 -> onNavigateToStatistics()
-                                3 -> onNavigateToSettings()
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label
-                            )
-                        },
-                        label = { Text(label) }
-                    )
-                }
-            }
-        },
+        bottomBar = bottomBar,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNavigateToAddRoutine,
@@ -256,7 +256,7 @@ fun HomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Tarjeta de progreso del día
+                // Buscador de rutinas
                 item {
 
                     SearchWithSuggestions(
@@ -267,75 +267,75 @@ fun HomeScreen(
                     )
                     /**
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                     ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Progreso del día",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "${(dailyProgress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                    Column(
+                    modifier = Modifier.padding(20.dp)
+                    ) {
+                    Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                    ) {
+                    Text(
+                    text = "Progreso del día",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                    text = "${(dailyProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                    )
+                    }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                            LinearProgressIndicator(
-                                progress = dailyProgress,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(10.dp)
-                                    .clip(RoundedCornerShape(5.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.3f)
-                            )
+                    LinearProgressIndicator(
+                    progress = dailyProgress,
+                    modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.3f)
+                    )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
 
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                            Text(
-                                text = "Actividades de hoy",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
+                    Text(
+                    text = "Actividades de hoy",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                            if (todayActivities.isEmpty()) {
-                                Text(
-                                    text = "No hay actividades programadas para hoy",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                                )
-                            } else {
-                                todayActivities.forEach { activity ->
-                                    ActivityChecklistItem(
-                                        activity = activity,
-                                        onToggle = { vm.toggleActivityCompletion(activity) }
-                                    )
-                                }
-                            }
-                        }
+                    if (todayActivities.isEmpty()) {
+                    Text(
+                    text = "No hay actividades programadas para hoy",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                    )
+                    } else {
+                    todayActivities.forEach { activity ->
+                    ActivityChecklistItem(
+                    activity = activity,
+                    onToggle = { vm.toggleActivityCompletion(activity) }
+                    )
+                    }
+                    }
+                    }
                     }**/
                 }
 

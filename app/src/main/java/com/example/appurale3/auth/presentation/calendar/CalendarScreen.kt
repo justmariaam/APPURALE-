@@ -63,6 +63,7 @@ fun CalendarScreen(
     userId: String,
     onNavigateBack: () -> Unit,
     onNavigateToAddRoutine: () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,6 +97,7 @@ fun CalendarScreen(
                 )
             )
         },
+        bottomBar = bottomBar,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onNavigateToAddRoutine() },

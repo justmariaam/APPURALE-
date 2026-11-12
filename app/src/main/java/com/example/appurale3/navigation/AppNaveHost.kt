@@ -30,6 +30,7 @@ import com.example.appurale3.presentation.detailroutine.DetailRoutineScreen
 import com.example.appurale3.presentation.detailroutine.DetailRoutineViewModel
 import com.example.appurale3.data.models.Activity
 import com.example.appurale3.presentation.executeroutine.ExecuteRoutineScreen
+import com.example.appurale3.ui.theme.AppTheme
 import com.google.gson.Gson
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -40,10 +41,25 @@ fun AppNaveHost(
     navController: NavHostController = rememberNavController(),
     startOnHome: Boolean,
     userId: String = "",
-    deepLinkRutinaId: String? = null
+    deepLinkRutinaId: String? = null,
+    currentTheme: AppTheme,
+    onThemeChange: (AppTheme) -> Unit
 ) {
     // Crear UNA SOLA instancia del ViewModel para compartir
     val detailViewModel: DetailRoutineViewModel = hiltViewModel()
+
+    // Cambio entre las 4 secciones de la barra de abajo (sin apilar pantallas)
+    val navigateToTab: (BottomTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(NavRoute.Home.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // La misma barra para todas las pantallas principales
+    val bottomBar: @Composable (BottomTab) -> Unit = { tab ->
+        AppBottomBar(selected = tab, onSelect = navigateToTab)
+    }
 
     NavHost(
         navController = navController,
@@ -75,6 +91,8 @@ fun AppNaveHost(
         // ========== PANTALLA PRINCIPAL ==========
         composable(NavRoute.Home.route) {
             HomeScreen(
+                currentTheme = currentTheme,
+                onThemeChange = onThemeChange,
                 onNavigateToAddRoutine = {
                     navController.navigate(NavRoute.AddRoutine.route)
                 },
@@ -84,15 +102,7 @@ fun AppNaveHost(
                 onNavigateToDetailRoutine = { routineId ->
                     navController.navigate(NavRoute.DetailRoutine.pass(routineId))
                 },
-                onNavigateToCalendar = {
-                    navController.navigate(NavRoute.Calendar.route)
-                },
-                onNavigateToStatistics = {
-                    navController.navigate(NavRoute.Statistics.route)
-                },
-                onNavigateToSettings = {
-                    navController.navigate(NavRoute.Settings.route)
-                }
+                bottomBar = { bottomBar(BottomTab.HOME) }
             )
         }
 
@@ -103,21 +113,26 @@ fun AppNaveHost(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToAddRoutine = {
                     navController.navigate(NavRoute.AddRoutine.route)
-                }
+                },
+                bottomBar = { bottomBar(BottomTab.CALENDAR) }
             )
         }
 
         // ========== PANTALLA DE ESTADÍSTICAS ==========
         composable(NavRoute.Statistics.route) {
             StatisticsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                bottomBar = { bottomBar(BottomTab.STATISTICS) }
             )
         }
 
         // ========== PANTALLA DE CONFIGURACIÓN ==========
         composable(NavRoute.Settings.route) {
             SettingsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                currentTheme = currentTheme,
+                onThemeChange = onThemeChange,
+                bottomBar = { bottomBar(BottomTab.SETTINGS) }
             )
         }
 
