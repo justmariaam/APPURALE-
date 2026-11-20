@@ -563,7 +563,7 @@ fun DetailRoutineScreen(
                                 showDeleteActivityDialog = true
                             },
                             onClick = {
-                                onNavigateToActivityProgress(routineId, index.toString())
+                                onNavigateToEditActivity(routineId, activity)
                             }
                         )
                     }

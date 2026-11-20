@@ -3,6 +3,7 @@ package com.example.appurale3.auth.presentation.addroutine
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -56,6 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appurale3.auth.presentation.sound.SoundPickerScreen
 import com.example.appurale3.data.models.Activity
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,10 +80,11 @@ fun AddRoutineScreen(
     var customCategoryText by remember { mutableStateOf("") }
     var showSoundPicker by remember { mutableStateOf(false) }
 
-    // Estados para el selector manual de fecha
-    var selectedYear by remember { mutableStateOf(2026) }
-    var selectedMonth by remember { mutableStateOf(5) }  // 0-11, mayo = 4
-    var selectedDay by remember { mutableStateOf(25) }
+    // Estados del selector de fecha (empiezan en la fecha de hoy)
+    val today = remember { Calendar.getInstance() }
+    var selectedYear by remember { mutableStateOf(today.get(Calendar.YEAR)) }
+    var selectedMonth by remember { mutableStateOf(today.get(Calendar.MONTH)) }   // 0-11
+    var selectedDay by remember { mutableStateOf(today.get(Calendar.DAY_OF_MONTH)) }
 
     val categories = listOf("Trabajo", "Estudio", "Ejercicio", "Salud", "Personal", "Otro")
     val MAX_CHARS_DESCRIPTION = 500
@@ -110,7 +117,7 @@ fun AddRoutineScreen(
                 },
                 actions = {
                     TextButton(
-                        onClick = { viewModel.saveRoutine(userId, onNavigateBack) }
+                        onClick = { viewModel.saveRoutine(userId) { } }
                     ) {
                         Text("Guardar", fontWeight = FontWeight.Medium)
                     }
@@ -232,49 +239,35 @@ fun AddRoutineScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // FECHA - con selector manual (sin problemas de zona horaria)
-                        OutlinedTextField(
+                        // FECHA: al tocar el campo o el ícono abre el calendario
+                        PickerField(
                             value = uiState.date,
-                            onValueChange = {},
-                            label = { Text("Fecha") },
-                            placeholder = { Text("DD/MM/AAAA") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    // Cargar fecha actual al abrir selector
-                                    if (uiState.date.isNotEmpty()) {
-                                        try {
-                                            val parts = uiState.date.split("/")
-                                            selectedDay = parts[0].toInt()
-                                            selectedMonth = parts[1].toInt() - 1
-                                            selectedYear = parts[2].toInt()
-                                        } catch (e: Exception) { }
-                                    }
-                                    showDatePicker = true
-                                },
-                            readOnly = true,
-                            trailingIcon = {
-                                IconButton(onClick = { showDatePicker = true }) {
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Seleccionar fecha")
-                                }
-                            }
+                            label = "Fecha",
+                            placeholder = "DD/MM/AAAA",
+                            icon = Icons.Default.DateRange,
+                            iconDescription = "Seleccionar fecha",
+                            onClick = {
+                                // Carga la fecha del campo (por defecto la de hoy) al abrir
+                                try {
+                                    val parts = uiState.date.split("/")
+                                    selectedDay = parts[0].toInt()
+                                    selectedMonth = parts[1].toInt() - 1
+                                    selectedYear = parts[2].toInt()
+                                } catch (e: Exception) { }
+                                showDatePicker = true
+                            },
+                            modifier = Modifier.weight(1f)
                         )
 
-                        // HORA
-                        OutlinedTextField(
+                        // HORA: al tocar el campo o el ícono abre el reloj
+                        PickerField(
                             value = uiState.hour,
-                            onValueChange = {},
-                            label = { Text("Hora") },
-                            placeholder = { Text("HH:MM") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { showTimePicker = true },
-                            readOnly = true,
-                            trailingIcon = {
-                                IconButton(onClick = { showTimePicker = true }) {
-                                    Text("🕐", fontSize = MaterialTheme.typography.bodyLarge.fontSize)
-                                }
-                            }
+                            label = "Hora",
+                            placeholder = "HH:MM",
+                            icon = Icons.Default.Schedule,
+                            iconDescription = "Seleccionar hora",
+                            onClick = { showTimePicker = true },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     // =====================================================
@@ -289,21 +282,15 @@ fun AddRoutineScreen(
                         singleLine = true
                     )
 
-                    // Sonido
-                    OutlinedTextField(
-                        value = if (uiState.soundUri.isNotEmpty()) "✅ Sonido seleccionado" else "",
-                        onValueChange = {},
-                        label = { Text("Sonido") },
-                        placeholder = { Text("Seleccionar sonido") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showSoundPicker = true },
-                        readOnly = true,
-                        trailingIcon = {
-                            IconButton(onClick = { showSoundPicker = true }) {
-                                Text("🔊", fontSize = MaterialTheme.typography.bodyLarge.fontSize)
-                            }
-                        }
+                    // Sonido: al tocar el campo o el ícono abre la lista de sonidos
+                    PickerField(
+                        value = if (uiState.soundUri.isNotEmpty()) "Sonido seleccionado" else "",
+                        label = "Sonido",
+                        placeholder = "Seleccionar sonido",
+                        icon = Icons.Default.MusicNote,
+                        iconDescription = "Seleccionar sonido",
+                        onClick = { showSoundPicker = true },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -314,7 +301,7 @@ fun AddRoutineScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
-                    onClick = { viewModel.saveRoutine(userId, onNavigateBack) },
+                    onClick = { viewModel.saveRoutine(userId) { } },
                     modifier = Modifier.weight(1f),
                     enabled = !uiState.isLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -416,7 +403,12 @@ fun AddRoutineScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val dateString = String.format("%02d/%02d/%d", selectedDay, selectedMonth + 1, selectedYear)
+                        val maxDay = Calendar.getInstance().apply {
+                            clear()
+                            set(selectedYear, selectedMonth, 1)
+                        }.getActualMaximum(Calendar.DAY_OF_MONTH)
+                        val day = selectedDay.coerceAtMost(maxDay)
+                        val dateString = String.format("%02d/%02d/%d", day, selectedMonth + 1, selectedYear)
                         viewModel.updateDate(dateString)
                         showDatePicker = false
                     }
@@ -434,13 +426,14 @@ fun AddRoutineScreen(
 
     // ==================== SELECTOR DE HORA ====================
     if (showTimePicker) {
+        val now = Calendar.getInstance()
         val currentHour = if (uiState.hour.isNotEmpty() && uiState.hour.contains(":")) {
-            uiState.hour.split(":")[0].toIntOrNull() ?: 12
-        } else 12
+            uiState.hour.split(":")[0].toIntOrNull() ?: now.get(Calendar.HOUR_OF_DAY)
+        } else now.get(Calendar.HOUR_OF_DAY)
 
         val currentMinute = if (uiState.hour.isNotEmpty() && uiState.hour.contains(":")) {
-            uiState.hour.split(":")[1].toIntOrNull() ?: 0
-        } else 0
+            uiState.hour.split(":")[1].toIntOrNull() ?: now.get(Calendar.MINUTE)
+        } else now.get(Calendar.MINUTE)
 
         val timePickerState = rememberTimePickerState(
             initialHour = currentHour,
@@ -469,6 +462,40 @@ fun AddRoutineScreen(
                     Text("Cancelar")
                 }
             }
+        )
+    }
+}
+
+/**
+ * Campo de solo lectura donde TODO el campo (texto, borde e ícono) abre un selector.
+ * Una capa transparente encima recibe el toque, porque un OutlinedTextField se come
+ * los clics y por eso antes solo funcionaba el ícono.
+ */
+@Composable
+private fun PickerField(
+    value: String,
+    label: String,
+    placeholder: String,
+    icon: ImageVector,
+    iconDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            placeholder = { Text(placeholder) },
+            trailingIcon = { Icon(icon, contentDescription = iconDescription) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(onClickLabel = iconDescription, onClick = onClick)
         )
     }
 }

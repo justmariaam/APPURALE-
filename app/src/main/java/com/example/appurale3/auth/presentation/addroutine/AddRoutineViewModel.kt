@@ -16,12 +16,19 @@ import java.util.Locale
 import javax.inject.Inject
 import com.example.appurale3.data.models.Activity
 
+// Valores por defecto: la fecha de hoy y la hora actual
+private fun todayString(): String =
+    SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+
+private fun nowString(): String =
+    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+
 data class AddRoutineUiState(
     val name: String = "",
     val description: String = "",
     val category: String = "",
-    val date: String = "",
-    val hour: String = "",
+    val date: String = todayString(),
+    val hour: String = nowString(),
     val duration: String = "",
     val soundUri: String = "",
     val activities: List<Activity> = emptyList(),
