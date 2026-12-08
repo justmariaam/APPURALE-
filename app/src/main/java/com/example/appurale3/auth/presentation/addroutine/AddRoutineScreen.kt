@@ -62,6 +62,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appurale3.auth.presentation.sound.SoundPickerScreen
 import com.example.appurale3.data.models.Activity
 import java.util.Calendar
+import kotlinx.coroutines.delay
+import com.example.appurale3.ui.theme.formatDuration
+import com.example.appurale3.auth.presentation.common.DurationFields
+import com.example.appurale3.auth.presentation.common.ErrorSupportingText
+import com.example.appurale3.auth.presentation.common.FeedbackBanner
+import com.example.appurale3.auth.presentation.common.PickerField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,13 +95,10 @@ fun AddRoutineScreen(
     val categories = listOf("Trabajo", "Estudio", "Ejercicio", "Salud", "Personal", "Otro")
     val MAX_CHARS_DESCRIPTION = 500
 
-    LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
-        uiState.errorMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-            viewModel.clearMessages()
-        }
-        uiState.successMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+    // Éxito: se muestra el banner verde un instante y luego se regresa
+    LaunchedEffect(uiState.successMessage) {
+        if (uiState.successMessage != null) {
+            delay(1500)
             viewModel.clearMessages()
             onNavigateBack()
         }
@@ -133,6 +136,10 @@ fun AddRoutineScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Retroalimentación: rojo si hay errores, verde si se guardó
+            uiState.errorMessage?.let { FeedbackBanner(message = it, isError = true) }
+            uiState.successMessage?.let { FeedbackBanner(message = it, isError = false) }
+
             // Tarjeta de información de la rutina
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -149,10 +156,14 @@ fun AddRoutineScreen(
                     OutlinedTextField(
                         value = uiState.name,
                         onValueChange = viewModel::updateName,
-                        label = { Text("Nombre de la rutina") },
+                        label = { Text("Nombre de la rutina *") },
                         placeholder = { Text("Ej: Rutina Matutina") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        isError = uiState.nameError,
+                        supportingText = if (uiState.nameError) {
+                            { ErrorSupportingText("El nombre es obligatorio") }
+                        } else null
                     )
 
                     // Descripción
@@ -163,14 +174,16 @@ fun AddRoutineScreen(
                                 viewModel.updateDescription(newValue)
                             }
                         },
-                        label = { Text("Descripción") },
+                        label = { Text("Descripción *") },
                         placeholder = { Text("Describe tu rutina...") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         maxLines = 4,
-                        isError = uiState.description.length > MAX_CHARS_DESCRIPTION,
+                        isError = uiState.descriptionError || uiState.description.length > MAX_CHARS_DESCRIPTION,
                         supportingText = {
-                            Text(
+                            if (uiState.descriptionError && uiState.description.isBlank()) {
+                                ErrorSupportingText("La descripción es obligatoria")
+                            } else Text(
                                 text = "${uiState.description.length}/$MAX_CHARS_DESCRIPTION caracteres",
                                 color = if (uiState.description.length > MAX_CHARS_DESCRIPTION)
                                     MaterialTheme.colorScheme.error
@@ -193,8 +206,12 @@ fun AddRoutineScreen(
                                     viewModel.updateCategory(newValue)
                                 }
                             },
-                            label = { Text("Categoría") },
+                            label = { Text("Categoría *") },
                             placeholder = { Text("Seleccionar o escribir categoría") },
+                            isError = uiState.categoryError,
+                            supportingText = if (uiState.categoryError) {
+                                { ErrorSupportingText("Selecciona o escribe una categoría") }
+                            } else null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -242,8 +259,10 @@ fun AddRoutineScreen(
                         // FECHA: al tocar el campo o el ícono abre el calendario
                         PickerField(
                             value = uiState.date,
-                            label = "Fecha",
+                            label = "Fecha *",
                             placeholder = "DD/MM/AAAA",
+                            isError = uiState.dateError,
+                            errorText = "Elige una fecha",
                             icon = Icons.Default.DateRange,
                             iconDescription = "Seleccionar fecha",
                             onClick = {
@@ -262,8 +281,10 @@ fun AddRoutineScreen(
                         // HORA: al tocar el campo o el ícono abre el reloj
                         PickerField(
                             value = uiState.hour,
-                            label = "Hora",
+                            label = "Hora *",
                             placeholder = "HH:MM",
+                            isError = uiState.hourError,
+                            errorText = "Elige una hora",
                             icon = Icons.Default.Schedule,
                             iconDescription = "Seleccionar hora",
                             onClick = { showTimePicker = true },
@@ -272,14 +293,15 @@ fun AddRoutineScreen(
                     }
                     // =====================================================
 
-                    // Duración
-                    OutlinedTextField(
-                        value = uiState.duration,
-                        onValueChange = viewModel::updateDuration,
-                        label = { Text("Duración") },
-                        placeholder = { Text("Minutos") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                    // Duración: horas, minutos y segundos por separado (solo números)
+                    DurationFields(
+                        hours = uiState.durationHours,
+                        minutes = uiState.durationMinutes,
+                        seconds = uiState.durationSeconds,
+                        onHoursChange = viewModel::updateDurationHours,
+                        onMinutesChange = viewModel::updateDurationMinutes,
+                        onSecondsChange = viewModel::updateDurationSeconds,
+                        isError = uiState.durationError
                     )
 
                     // Sonido: al tocar el campo o el ícono abre la lista de sonidos
@@ -466,40 +488,6 @@ fun AddRoutineScreen(
     }
 }
 
-/**
- * Campo de solo lectura donde TODO el campo (texto, borde e ícono) abre un selector.
- * Una capa transparente encima recibe el toque, porque un OutlinedTextField se come
- * los clics y por eso antes solo funcionaba el ícono.
- */
-@Composable
-private fun PickerField(
-    value: String,
-    label: String,
-    placeholder: String,
-    icon: ImageVector,
-    iconDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier = modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label) },
-            placeholder = { Text(placeholder) },
-            trailingIcon = { Icon(icon, contentDescription = iconDescription) },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(onClickLabel = iconDescription, onClick = onClick)
-        )
-    }
-}
-
 @Composable
 fun ActivityRow(
     activity: Activity,
@@ -527,14 +515,14 @@ fun ActivityRow(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = if (activity.active) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     textDecoration = if (!activity.active) TextDecoration.LineThrough else null
                 )
                 if (activity.description.isNotEmpty()) {
                     Text(activity.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (activity.duration > 0) {
-                    Text("⏱️ ${activity.duration} min", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                if (activity.duration > 0 || activity.durationSeconds > 0) {
+                    Text("⏱️ ${formatDuration(activity.duration, activity.durationSeconds)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
 

@@ -18,14 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -39,16 +35,12 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +57,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appurale3.data.models.RoutineUiModel
 import com.example.appurale3.data.models.TodayActivity
 import com.example.appurale3.presentation.home.HomeViewModel
@@ -74,8 +64,6 @@ import com.example.appurale3.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-
-// El enum AppTheme (LIGHT, DARK, OCEAN) vive ahora en ui/theme/Theme.kt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +73,7 @@ fun HomeScreen(
     onNavigateToAddRoutine: () -> Unit = {},
     onNavigateToExecuteRoutine: (String) -> Unit = {},
     onNavigateToDetailRoutine: (String) -> Unit = {},
+    onLogout: () -> Unit, // <-- AÑADIDO PARA CERRAR SESIÓN
     bottomBar: @Composable () -> Unit = {},
     vm: HomeViewModel = hiltViewModel()
 ) {
@@ -93,7 +82,7 @@ fun HomeScreen(
             onNavigateToExecuteRoutine(routineId)
         }
     }
-    // Recargar rutinas automáticamente cuando la pantalla está activa
+
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -103,12 +92,10 @@ fun HomeScreen(
 
     val userName by vm.userName.collectAsState()
     val userEmail by vm.userEmail.collectAsState()
-    val todayActivities by vm.todayActivities.collectAsState()
-    val dailyProgress by vm.dailyProgress.collectAsState()
     val routines by vm.routines.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
 
-    var showProfileMenu by remember { mutableStateOf(false) }  // ← Estado del menú
+    var showProfileMenu by remember { mutableStateOf(false) }
 
     val currentDate = remember {
         SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "ES")).format(Calendar.getInstance().time)
@@ -132,42 +119,26 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    // Icono de perfil con menú
                     Box {
-                        IconButton(
-                            onClick = { showProfileMenu = true }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Perfil"
-                            )
+                        IconButton(onClick = { showProfileMenu = true }) {
+                            Icon(Icons.Default.Person, contentDescription = "Perfil")
                         }
 
                         DropdownMenu(
                             expanded = showProfileMenu,
                             onDismissRequest = { showProfileMenu = false }
                         ) {
-                            // Nombre del usuario (no clickeable)
                             DropdownMenuItem(
                                 text = {
                                     Column {
-                                        Text(
-                                            text = userName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = userEmail,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Text(text = userName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(text = userEmail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
-                                onClick = { },  // Vacío para que no haga nada
-                                enabled = false  // No clickeable
+                                onClick = { },
+                                enabled = false
                             )
 
-                            // Sección para elegir un tema de colores
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                             Text(
@@ -180,42 +151,25 @@ fun HomeScreen(
 
                             DropdownMenuItem(
                                 text = { Text("Tema Claro ${if (currentTheme == AppTheme.LIGHT) "✓" else ""}") },
-                                onClick = {
-                                    onThemeChange(AppTheme.LIGHT)
-                                    showProfileMenu = false
-                                }
+                                onClick = { onThemeChange(AppTheme.LIGHT); showProfileMenu = false }
                             )
-
                             DropdownMenuItem(
                                 text = { Text("Tema Oscuro ${if (currentTheme == AppTheme.DARK) "✓" else ""}") },
-                                onClick = {
-                                    onThemeChange(AppTheme.DARK)
-                                    showProfileMenu = false
-                                }
+                                onClick = { onThemeChange(AppTheme.DARK); showProfileMenu = false }
                             )
-
                             DropdownMenuItem(
                                 text = { Text("Tema Océano ${if (currentTheme == AppTheme.OCEAN) "✓" else ""}") },
-                                onClick = {
-                                    onThemeChange(AppTheme.OCEAN)
-                                    showProfileMenu = false
-                                }
+                                onClick = { onThemeChange(AppTheme.OCEAN); showProfileMenu = false }
                             )
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                            // Cerrar sesión
+                            // CERRAR SESIÓN AQUÍ
                             DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
-                                    }
-                                },
+                                text = { Text("Cerrar sesión", color = MaterialTheme.colorScheme.error) },
                                 onClick = {
                                     showProfileMenu = false
-                                    vm.logout()
+                                    onLogout()
                                 }
                             )
                         }
@@ -240,103 +194,17 @@ fun HomeScreen(
         }
     ) { paddingValues ->
         if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Buscador de rutinas
+                // Buscador (se asume que SearchWithSuggestions existe)
                 item {
-
-                    SearchWithSuggestions(
-                        viewModel = vm,
-                        onClick = { routineId ->
-                            onNavigateToDetailRoutine(routineId)
-                        }
-                    )
-                    /**
-                    Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                    ) {
-                    Column(
-                    modifier = Modifier.padding(20.dp)
-                    ) {
-                    Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                    ) {
-                    Text(
-                    text = "Progreso del día",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                    text = "${(dailyProgress * 100).toInt()}%",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                    )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    LinearProgressIndicator(
-                    progress = dailyProgress,
-                    modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.3f)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                    text = "Actividades de hoy",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    if (todayActivities.isEmpty()) {
-                    Text(
-                    text = "No hay actividades programadas para hoy",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                    )
-                    } else {
-                    todayActivities.forEach { activity ->
-                    ActivityChecklistItem(
-                    activity = activity,
-                    onToggle = { vm.toggleActivityCompletion(activity) }
-                    )
-                    }
-                    }
-                    }
-                    }**/
+                    // SearchWithSuggestions(viewModel = vm, onClick = { onNavigateToDetailRoutine(it) })
                 }
 
                 // Sección de rutinas
@@ -346,11 +214,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Mis Rutinas",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Mis Rutinas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Row {
                             IconButton(onClick = { vm.refreshRoutines() }) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refrescar")
@@ -375,28 +239,13 @@ fun HomeScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("📋", style = MaterialTheme.typography.displayMedium)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "No tienes rutinas",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = "Toca el botón + para crear tu primera rutina",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text("No tienes rutinas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                                Text("Toca el botón + para crear tu primera rutina", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -417,63 +266,6 @@ fun HomeScreen(
     }
 }
 
-// Resto de las funciones ActivityChecklistItem y RoutineCard igual que antes...
-@Composable
-fun ActivityChecklistItem(
-    activity: TodayActivity,
-    onToggle: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Checkbox(
-                checked = activity.isCompleted,
-                onCheckedChange = { onToggle() },
-                colors = androidx.compose.material3.CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    uncheckedColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
-                )
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = activity.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (activity.isCompleted)
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                else
-                    MaterialTheme.colorScheme.onPrimaryContainer,
-                textDecoration = if (activity.isCompleted)
-                    androidx.compose.ui.text.style.TextDecoration.LineThrough
-                else
-                    null
-            )
-        }
-
-        if (activity.duration > 0) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(start = 8.dp)
-            ) {
-                Text(
-                    text = "${activity.duration} min",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
-    }
-}
-
 @Composable
 fun RoutineCard(
     routine: RoutineUiModel,
@@ -482,21 +274,15 @@ fun RoutineCard(
     onToggleActive: () -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (routine.active)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surface
+            containerColor = if (routine.active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Título y Categoría arriba
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -522,10 +308,7 @@ fun RoutineCard(
                 }
 
                 if (routine.category.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
                             text = routine.category,
                             style = MaterialTheme.typography.labelSmall,
@@ -538,54 +321,51 @@ fun RoutineCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Contador de actividades
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "${routine.completedActivities}/${routine.totalActivities} actividades",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // BOTONES MOVIDOS ABAJO (En fila propia para que no se aplasten)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "${routine.completedActivities}/${routine.totalActivities} actividades",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
                 Button(
                     onClick = onStartRoutine,
+                    modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     shape = RoundedCornerShape(20.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Iniciar")
+                    Text("Iniciar", maxLines = 1)
                 }
 
                 Button(
                     onClick = onToggleActive,
+                    modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (routine.active)
-                            MaterialTheme.colorScheme.errorContainer
-                        else
-                            MaterialTheme.colorScheme.primary
-                    )
+                        // CONTRASTE CORREGIDO: Si está activo (Desactivar) usamos error + onError
+                        containerColor = if (routine.active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        contentColor = if (routine.active) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
+                    ),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(
-                        if (routine.active) "Desactivar" else "Activar"
+                        text = if (routine.active) "Desactivar" else "Activar",
+                        maxLines = 1
                     )
                 }
             }

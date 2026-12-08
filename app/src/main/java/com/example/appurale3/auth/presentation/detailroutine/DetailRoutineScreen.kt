@@ -73,6 +73,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.appurale3.data.models.Activity
 import com.example.appurale3.data.models.Routine
 import java.text.SimpleDateFormat
+import kotlinx.coroutines.delay
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.appurale3.auth.presentation.common.DurationFields
+import com.example.appurale3.auth.presentation.common.FeedbackBanner
+import com.example.appurale3.auth.presentation.common.PickerField
+import com.example.appurale3.auth.presentation.common.parseDuration
+import com.example.appurale3.auth.presentation.common.splitMinutes
+import com.example.appurale3.auth.presentation.sound.SoundPickerScreen
+import com.example.appurale3.ui.theme.formatDuration
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,6 +107,23 @@ fun DetailRoutineScreen(
     var customCategoryTextEdit by remember { mutableStateOf("") }
     val categories = listOf("Trabajo", "Estudio", "Ejercicio", "Salud", "Personal", "Otro")
     val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+
+    // Duración en edición: horas / minutos / segundos por separado
+    var editHours by remember { mutableStateOf("") }
+    var editMinutes by remember { mutableStateOf("") }
+    var editSeconds by remember { mutableStateOf("") }
+    var showSoundPickerEdit by remember { mutableStateOf(false) }
+
+    // Retroalimentación al guardar (rojo = error, verde = éxito)
+    var feedbackMessage by remember { mutableStateOf<String?>(null) }
+    var feedbackIsError by remember { mutableStateOf(false) }
+    LaunchedEffect(feedbackMessage, feedbackIsError) {
+        // El éxito desaparece solo; los errores se quedan hasta corregir y guardar
+        if (feedbackMessage != null && !feedbackIsError) {
+            delay(2500)
+            feedbackMessage = null
+        }
+    }
 
     // Estados para el diálogo de confirmación de eliminación de actividad (CU-03)
     var showDeleteActivityDialog by remember { mutableStateOf(false) }
@@ -157,7 +185,16 @@ fun DetailRoutineScreen(
                     }
 
                     if (!isEditing) {
-                        IconButton(onClick = { isEditing = true }) {
+                        IconButton(onClick = {
+                            val current = uiState.routine
+                            editedRoutine = current
+                            val (h, m) = splitMinutes(current?.duration ?: 0)
+                            editHours = h
+                            editMinutes = m
+                            editSeconds = current?.durationSeconds?.takeIf { it > 0 }?.toString() ?: ""
+                            feedbackMessage = null
+                            isEditing = true
+                        }) {
                             Icon(Icons.Default.Edit, contentDescription = "Editar")
                         }
                         IconButton(onClick = { viewModel.toggleDeleteDialog() }) {
@@ -167,39 +204,26 @@ fun DetailRoutineScreen(
                         // ==================== BOTÓN GUARDAR CON VALIDACIONES ====================
                         TextButton(
                             onClick = {
-                                // VALIDACIONES: Ningún campo puede estar vacío
-                                val nameError = editedRoutine?.name.isNullOrBlank()
-                                val descriptionError = editedRoutine?.description.isNullOrBlank()
-                                val categoryError = editedRoutine?.category.isNullOrBlank()
-                                val dateError = editedRoutine?.date == null
-                                val hourError = editedRoutine?.hour.isNullOrBlank()
-                                val durationError = (editedRoutine?.duration ?: 0) <= 0
+                                val (durMin, durSec) = parseDuration(editHours, editMinutes, editSeconds)
+                                val invalid =
+                                    editedRoutine?.name.isNullOrBlank() ||
+                                            editedRoutine?.description.isNullOrBlank() ||
+                                            editedRoutine?.category.isNullOrBlank() ||
+                                            editedRoutine?.date == null ||
+                                            editedRoutine?.hour.isNullOrBlank() ||
+                                            (durMin == 0 && durSec == 0)
 
-                                when {
-                                    nameError -> {
-                                        Toast.makeText(context, "El nombre de la rutina es obligatorio", Toast.LENGTH_SHORT).show()
-                                    }
-                                    descriptionError -> {
-                                        Toast.makeText(context, "La descripción es obligatoria", Toast.LENGTH_SHORT).show()
-                                    }
-                                    categoryError -> {
-                                        Toast.makeText(context, "La categoría es obligatoria", Toast.LENGTH_SHORT).show()
-                                    }
-                                    dateError -> {
-                                        Toast.makeText(context, "La fecha es obligatoria", Toast.LENGTH_SHORT).show()
-                                    }
-                                    hourError -> {
-                                        Toast.makeText(context, "La hora es obligatoria", Toast.LENGTH_SHORT).show()
-                                    }
-                                    durationError -> {
-                                        Toast.makeText(context, "La duración debe ser mayor a 0 minutos", Toast.LENGTH_SHORT).show()
-                                    }
-                                    else -> {
-                                        // Todos los campos están llenos, guardar
-                                        editedRoutine?.let {
-                                            viewModel.updateRoutine(it) {
-                                                isEditing = false
-                                            }
+                                if (invalid) {
+                                    feedbackIsError = true
+                                    feedbackMessage = "No se pudo guardar: completa o corrige los campos marcados en rojo"
+                                } else {
+                                    editedRoutine?.let {
+                                        viewModel.updateRoutine(
+                                            it.copy(duration = durMin, durationSeconds = durSec)
+                                        ) {
+                                            isEditing = false
+                                            feedbackIsError = false
+                                            feedbackMessage = "✓ Rutina actualizada correctamente"
                                         }
                                     }
                                 }
@@ -256,6 +280,11 @@ fun DetailRoutineScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Mensaje de resultado al guardar
+                feedbackMessage?.let { msg ->
+                    item { FeedbackBanner(message = msg, isError = feedbackIsError) }
+                }
+
                 // Tarjeta de información de la rutina
                 item {
                     Card(
@@ -294,13 +323,13 @@ fun DetailRoutineScreen(
                                         }
                                     }
 
-                                    if (routine.duration > 0) {
+                                    if (routine.duration > 0 || routine.durationSeconds > 0) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = MaterialTheme.colorScheme.tertiaryContainer
                                         ) {
                                             Text(
-                                                text = "⏱️ ${routine.duration} min",
+                                                text = "⏱️ ${formatDuration(routine.duration, routine.durationSeconds)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
@@ -451,22 +480,28 @@ fun DetailRoutineScreen(
                                     }
                                 )
 
-                                // DURACIÓN
-                                OutlinedTextField(
-                                    value = editedRoutine?.duration?.toString() ?: "",
-                                    onValueChange = {
-                                        val newValue = it.toIntOrNull() ?: 0
-                                        editedRoutine = editedRoutine?.copy(duration = newValue)
-                                    },
-                                    label = { Text("Duración (minutos) *") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    isError = (editedRoutine?.duration ?: 0) <= 0,
-                                    supportingText = {
-                                        if ((editedRoutine?.duration ?: 0) <= 0) {
-                                            Text("Debe ser mayor a 0", color = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
+                                // DURACIÓN (horas, minutos y segundos; solo números)
+                                val durationInvalid = parseDuration(editHours, editMinutes, editSeconds)
+                                    .let { it.first == 0 && it.second == 0 }
+                                DurationFields(
+                                    hours = editHours,
+                                    minutes = editMinutes,
+                                    seconds = editSeconds,
+                                    onHoursChange = { editHours = it },
+                                    onMinutesChange = { editMinutes = it },
+                                    onSecondsChange = { editSeconds = it },
+                                    isError = durationInvalid
+                                )
+
+                                // SONIDO: siempre visible al editar la rutina
+                                PickerField(
+                                    value = if (!editedRoutine?.soundUri.isNullOrEmpty()) "Sonido seleccionado" else "",
+                                    label = "Sonido",
+                                    placeholder = "Seleccionar o cambiar sonido",
+                                    icon = Icons.Default.MusicNote,
+                                    iconDescription = "Seleccionar o cambiar sonido",
+                                    onClick = { showSoundPickerEdit = true },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
@@ -570,6 +605,25 @@ fun DetailRoutineScreen(
                 }
 
                 item { Spacer(modifier = Modifier.height(80.dp)) }
+            }
+        }
+    }
+
+    // Selector de sonido para edición (pantalla completa)
+    if (showSoundPickerEdit) {
+        Dialog(
+            onDismissRequest = { showSoundPickerEdit = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                SoundPickerScreen(
+                    onSoundSelected = { soundUri ->
+                        editedRoutine = editedRoutine?.copy(soundUri = soundUri)
+                        showSoundPickerEdit = false
+                        Toast.makeText(context, "Sonido seleccionado", Toast.LENGTH_SHORT).show()
+                    },
+                    onNavigateBack = { showSoundPickerEdit = false }
+                )
             }
         }
     }
@@ -770,9 +824,9 @@ fun ActivityDetailItem(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (activity.duration > 0) {
+                    if (activity.duration > 0 || activity.durationSeconds > 0) {
                         Text(
-                            text = "⏱️ ${activity.duration} min",
+                            text = "⏱️ ${formatDuration(activity.duration, activity.durationSeconds)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )

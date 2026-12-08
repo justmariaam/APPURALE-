@@ -45,7 +45,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +69,7 @@ fun CalendarScreen(
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     LaunchedEffect(userId) {
         viewModel.loadEvents(userId)
@@ -119,168 +122,170 @@ fun CalendarScreen(
                 CircularProgressIndicator()
             }
         } else {
-            Column(
+            // 👇 CAMBIO PRINCIPAL: Todo en un LazyColumn para que toda la pantalla haga scroll
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header del calendario con navegación de meses
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // HEADER DEL CALENDARIO (COMPACTO)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
                     ) {
-                        // Navegación de meses
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(12.dp) // Reducido de 16dp a 12dp
                         ) {
-                            IconButton(onClick = { viewModel.goToPreviousMonth() }) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Mes anterior")
+                            // Navegación de meses
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.goToPreviousMonth() },
+                                    modifier = Modifier.size(32.dp) // Botones más compactos
+                                ) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Mes anterior")
+                                }
+
+                                Text(
+                                    text = monthYearFormat.format(uiState.selectedDate).replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.titleMedium, // Un poco más compacto
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                IconButton(
+                                    onClick = { viewModel.goToNextMonth() },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Default.ArrowForward, contentDescription = "Mes siguiente")
+                                }
                             }
 
-                            Text(
-                                text = monthYearFormat.format(uiState.selectedDate).replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                            Spacer(modifier = Modifier.height(8.dp)) // Reducido de 16dp
+
+                            // Días de la semana
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                listOf("L", "M", "M", "J", "V", "S", "D").forEach { day ->
+                                    Text(
+                                        text = day,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Grid de días del mes (ahora más compacto)
+                            CalendarGrid(
+                                currentDate = uiState.selectedDate,
+                                eventsByDate = uiState.eventsByDate,
+                                onDateSelected = { viewModel.selectDate(it) }
                             )
 
-                            IconButton(onClick = { viewModel.goToNextMonth() }) {
-                                Icon(Icons.Default.ArrowForward, contentDescription = "Mes siguiente")
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Botón para ir a hoy
+                            Button(
+                                onClick = { viewModel.goToToday() },
+                                modifier = Modifier.fillMaxWidth().height(40.dp), // Botón más delgado
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            ) {
+                                Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Ir a hoy", style = MaterialTheme.typography.labelLarge)
                             }
                         }
+                    }
+                }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                // TÍTULO DE ACTIVIDADES DEL DÍA
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Actividades del día",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(uiState.selectedDate),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-                        // Días de la semana
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                // LISTA DE ACTIVIDADES (Ahora ocupan el resto del scroll sin límites)
+                if (uiState.selectedDateEvents.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            listOf("L", "M", "M", "J", "V", "S", "D").forEach { day ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Text(
-                                    text = day,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    text = "📅",
+                                    style = MaterialTheme.typography.displayMedium
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Sin actividades para este día",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Toca el botón + para agregar una",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Grid de días del mes
-                        CalendarGrid(
-                            currentDate = uiState.selectedDate,
-                            eventsByDate = uiState.eventsByDate,
-                            onDateSelected = { viewModel.selectDate(it) }
+                    }
+                } else {
+                    items(uiState.selectedDateEvents) { event ->
+                        CalendarEventItem(
+                            event = event,
+                            onToggleCompletion = { viewModel.toggleActivityCompletion(event) }
                         )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Botón para ir a hoy
-                        Button(
-                            onClick = { viewModel.goToToday() },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        ) {
-                            Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Ir a hoy")
-                        }
                     }
                 }
 
-                // Actividades del día seleccionado
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Actividades del día",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(uiState.selectedDate),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (uiState.selectedDateEvents.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "📅",
-                                        style = MaterialTheme.typography.displayMedium
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Sin actividades para hoy",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Toca el botón + para agregar una actividad",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(uiState.selectedDateEvents) { event ->
-                                    CalendarEventItem(
-                                        event = event,
-                                        onToggleCompletion = { viewModel.toggleActivityCompletion(event) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // Espacio final para que el FAB no tape la última actividad
+                item { Spacer(modifier = Modifier.height(80.dp)) }
             }
         }
     }
 
     uiState.errorMessage?.let {
         android.widget.Toast.makeText(
-            androidx.compose.ui.platform.LocalContext.current,
+            context,
             it,
             android.widget.Toast.LENGTH_SHORT
         ).show()
@@ -297,9 +302,8 @@ fun CalendarGrid(
     val calendar = Calendar.getInstance()
     calendar.time = currentDate
 
-    // Primer día del mes
     calendar.set(Calendar.DAY_OF_MONTH, 1)
-    val firstDayOfMonth = calendar.get(Calendar.DAY_OF_WEEK) - 1 // Ajustar a lunes como primer día
+    val firstDayOfMonth = calendar.get(Calendar.DAY_OF_WEEK) - 1
     val daysInMonth = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
 
     val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -311,7 +315,7 @@ fun CalendarGrid(
 
     val rows = (firstDayOfMonth + daysInMonth + 6) / 7
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { // Reducido de 8dp a 4dp
         for (row in 0 until rows) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,8 +343,8 @@ fun CalendarGrid(
                             }
                         )
                     } else {
-                        Box(modifier = Modifier.weight(1f).padding(4.dp)) {
-                            Text("", modifier = Modifier.size(36.dp))
+                        Box(modifier = Modifier.weight(1f).padding(2.dp)) {
+                            Text("", modifier = Modifier.size(32.dp)) // Reducido de 36 a 32
                         }
                     }
                 }
@@ -359,13 +363,13 @@ fun RowScope.DayCell(
     Box(
         modifier = Modifier
             .weight(1f)
-            .padding(4.dp)
+            .padding(2.dp) // Reducido de 4dp a 2dp
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(32.dp) // 👈 REDUCIDO DE 36DP A 32DP para ahorrar espacio
                 .clip(CircleShape)
                 .background(
                     if (isToday) MaterialTheme.colorScheme.primary
@@ -397,7 +401,7 @@ fun CalendarEventItem(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceVariant // Usar surfaceVariant para diferenciar del fondo
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -420,21 +424,23 @@ fun CalendarEventItem(
                 Column {
                     Text(
                         text = event.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (event.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         textDecoration = if (event.isCompleted) TextDecoration.LineThrough else null
                     )
                     if (event.routineName.isNotEmpty()) {
                         Text(
                             text = "📌 ${event.routineName}",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     if (event.description.isNotEmpty()) {
                         Text(
                             text = event.description,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -443,7 +449,7 @@ fun CalendarEventItem(
                     if (event.hour.isNotEmpty() || event.duration > 0) {
                         Text(
                             text = "⏰ ${event.hour} • ${event.duration} min",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -455,7 +461,7 @@ fun CalendarEventItem(
                     Icons.Default.CheckCircle,
                     contentDescription = "Completada",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }

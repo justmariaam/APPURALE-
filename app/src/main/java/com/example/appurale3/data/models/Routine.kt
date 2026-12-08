@@ -12,6 +12,7 @@ data class Routine(
     val date: Date? = null,
     val hour: String = "",
     val duration: Int = 0,
+    val durationSeconds: Int = 0,   // segundos sueltos (0-59)
     val soundUri: String = "",
     val activities: List<Activity> = emptyList(),  // Cambiar ActivityItem por Activity
     val userId: String = "",

@@ -199,39 +199,10 @@ fun SettingsScreen(
                     supportingContent = { Text("Organiza tus rutinas y actividades") }
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            // ───── Sesión ─────
-            OutlinedButton(
-                onClick = { showLogoutDialog = true },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-            ) {
-                Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
-            }
         }
     }
 
-    // Confirmación para evitar cerrar sesión por error
-    if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text("¿Cerrar sesión?") },
-            text = { Text("Tendrás que iniciar sesión de nuevo para ver tus rutinas.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLogoutDialog = false
-                    viewModel.logout()
-                }) {
-                    Text("Cerrar sesión", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) { Text("Cancelar") }
-            }
-        )
-    }
+
 }
 
 @Composable

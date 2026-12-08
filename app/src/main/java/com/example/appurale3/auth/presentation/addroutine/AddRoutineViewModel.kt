@@ -15,6 +15,7 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import com.example.appurale3.data.models.Activity
+import com.example.appurale3.auth.presentation.common.parseDuration
 
 // Valores por defecto: la fecha de hoy y la hora actual
 private fun todayString(): String =
@@ -29,7 +30,9 @@ data class AddRoutineUiState(
     val category: String = "",
     val date: String = todayString(),
     val hour: String = nowString(),
-    val duration: String = "",
+    val durationHours: String = "",
+    val durationMinutes: String = "",
+    val durationSeconds: String = "",
     val soundUri: String = "",
     val activities: List<Activity> = emptyList(),
     val currentActivityName: String = "",
@@ -37,7 +40,14 @@ data class AddRoutineUiState(
     val currentActivityDuration: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    // Campos con error (se marcan en rojo en la pantalla)
+    val nameError: Boolean = false,
+    val descriptionError: Boolean = false,
+    val categoryError: Boolean = false,
+    val dateError: Boolean = false,
+    val hourError: Boolean = false,
+    val durationError: Boolean = false
 )
 
 @HiltViewModel
@@ -49,27 +59,35 @@ class AddRoutineViewModel @Inject constructor(
     val uiState: StateFlow<AddRoutineUiState> = _uiState.asStateFlow()
 
     fun updateName(name: String) {
-        _uiState.update { it.copy(name = name) }
+        _uiState.update { it.copy(name = name, nameError = false, errorMessage = null) }
     }
 
     fun updateDescription(description: String) {
-        _uiState.update { it.copy(description = description) }
+        _uiState.update { it.copy(description = description, descriptionError = false, errorMessage = null) }
     }
 
     fun updateCategory(category: String) {
-        _uiState.update { it.copy(category = category) }
+        _uiState.update { it.copy(category = category, categoryError = false, errorMessage = null) }
     }
 
     fun updateDate(date: String) {
-        _uiState.update { it.copy(date = date) }
+        _uiState.update { it.copy(date = date, dateError = false, errorMessage = null) }
     }
 
     fun updateHour(hour: String) {
-        _uiState.update { it.copy(hour = hour) }
+        _uiState.update { it.copy(hour = hour, hourError = false, errorMessage = null) }
     }
 
-    fun updateDuration(duration: String) {
-        _uiState.update { it.copy(duration = duration) }
+    fun updateDurationHours(value: String) {
+        _uiState.update { it.copy(durationHours = value, durationError = false, errorMessage = null) }
+    }
+
+    fun updateDurationMinutes(value: String) {
+        _uiState.update { it.copy(durationMinutes = value, durationError = false, errorMessage = null) }
+    }
+
+    fun updateDurationSeconds(value: String) {
+        _uiState.update { it.copy(durationSeconds = value, durationError = false, errorMessage = null) }
     }
 
     fun updateSoundUri(uri: String) {
@@ -144,30 +162,51 @@ class AddRoutineViewModel @Inject constructor(
             val currentState = _uiState.value
             val MAX_CHARS = 500
 
-            if (currentState.name.isBlank()) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "El nombre de la rutina es obligatorio")
-                }
-                return@launch
-            }
-
-            if (currentState.description.length > MAX_CHARS) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "La descripción excede el límite de $MAX_CHARS caracteres")
-                }
-                return@launch
-            }
-
+            val (durationMinutesTotal, durationSecondsExtra) = parseDuration(
+                currentState.durationHours,
+                currentState.durationMinutes,
+                currentState.durationSeconds
+            )
             val dateObj = parseDate(currentState.date)
 
+            val nameError = currentState.name.isBlank()
+            val descriptionError = currentState.description.isBlank() ||
+                    currentState.description.length > MAX_CHARS
+            val categoryError = currentState.category.isBlank()
+            val dateError = dateObj == null
+            val hourError = currentState.hour.isBlank()
+            val durationError = durationMinutesTotal == 0 && durationSecondsExtra == 0
+
+            if (nameError || descriptionError || categoryError || dateError || hourError || durationError) {
+                val message = when {
+                    currentState.description.length > MAX_CHARS ->
+                        "La descripción excede el límite de $MAX_CHARS caracteres"
+                    else -> "No se pudo guardar: completa o corrige los campos marcados en rojo"
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = message,
+                        nameError = nameError,
+                        descriptionError = descriptionError,
+                        categoryError = categoryError,
+                        dateError = dateError,
+                        hourError = hourError,
+                        durationError = durationError
+                    )
+                }
+                return@launch
+            }
+
             val routine = Routine(
-                name = currentState.name,
-                nameLowercase = currentState.name.lowercase(),
+                name = currentState.name.trim(),
+                nameLowercase = currentState.name.trim().lowercase(),
                 description = currentState.description,
                 category = currentState.category,
                 date = dateObj,
                 hour = currentState.hour,
-                duration = currentState.duration.toIntOrNull() ?: 0,
+                duration = durationMinutesTotal,
+                durationSeconds = durationSecondsExtra,
                 soundUri = currentState.soundUri,
                 activities = currentState.activities,
                 userId = userId
@@ -178,7 +217,7 @@ class AddRoutineViewModel @Inject constructor(
             result.fold(
                 onSuccess = { id ->
                     _uiState.update {
-                        it.copy(isLoading = false, successMessage = "Rutina guardada exitosamente")
+                        it.copy(isLoading = false, successMessage = "✓ Rutina guardada correctamente")
                     }
                     onSuccess()
                 },

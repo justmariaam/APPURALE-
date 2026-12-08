@@ -35,6 +35,7 @@ import com.google.gson.Gson
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+// import com.google.firebase.auth.FirebaseAuth // <-- Descomenta si usas Firebase Auth
 
 @Composable
 fun AppNaveHost(
@@ -96,11 +97,21 @@ fun AppNaveHost(
                 onNavigateToAddRoutine = {
                     navController.navigate(NavRoute.AddRoutine.route)
                 },
-                onNavigateToExecuteRoutine = { routineId ->  // ← NUEVO
+                onNavigateToExecuteRoutine = { routineId ->
                     navController.navigate(NavRoute.ExecuteRoutine.pass(routineId))
                 },
                 onNavigateToDetailRoutine = { routineId ->
                     navController.navigate(NavRoute.DetailRoutine.pass(routineId))
+                },
+                // 👇 NUEVO: Lógica de Cerrar Sesión
+                onLogout = {
+                    // Si usas Firebase Auth, cierra la sesión real (descomenta la siguiente línea)
+                    // FirebaseAuth.getInstance().signOut()
+
+                    // Navega al Login y borra toda la pila para que no pueda volver atrás
+                    navController.navigate(NavRoute.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
                 },
                 bottomBar = { bottomBar(BottomTab.HOME) }
             )
@@ -259,7 +270,7 @@ fun AppNaveHost(
             }
         }
 
-        // NUEVA RUTA PARA EJECUTAR RUTINA
+        // ========== NUEVA RUTA PARA EJECUTAR RUTINA ==========
         composable(
             route = NavRoute.ExecuteRoutine.route,
             arguments = listOf(
@@ -277,7 +288,6 @@ fun AppNaveHost(
     if (startOnHome && !deepLinkRutinaId.isNullOrEmpty()) {
         navController.navigate(NavRoute.DetailRoutine.pass(deepLinkRutinaId))
     }
-
 
     // Deep Link para abrir rutina directamente
     LaunchedEffect(deepLinkRutinaId) {
